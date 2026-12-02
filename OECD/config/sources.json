@@ -44,15 +44,32 @@
     "pattern": "([軍公教]+)人員退撫基金提撥費率自民國(\\d+)年(\\d+)月(\\d+)日起調整為(\\d+(?:\\.\\d+)?)[％%]",
     "items": { "公": "fund_rate_civil", "教": "fund_rate_teacher", "軍": "fund_rate_military" }
   },
-  "_mocsRetire說明": "公務人員退休人數與退休年齡：每次更新從銓敘部《銓敘統計年報》找出各年度（minYear 以後）「銓敘業務統計」頁的 ODS 附件，讀取「退休人數按年別分」與「退休人數按年齡分」兩張表。已抓過的舊年度會沿用快取，只重抓最新年度。民國 100 年版起的年報頁面才有 ODS 試算表附件，所以 minYear 設為 100。",
-  "mocsRetire": {
-    "startUrl": "https://www.mocs.gov.tw/pages/list.aspx?Node=1842&Type=1&Index=1",
-    "yearLinkPattern": "^中華民國\\s*(\\d+)\\s*年$",
-    "sectionPattern": "銓敘業務統計",
-    "filePattern": "公務人員退休撫卹\\.ods$",
-    "yearTable": "公務人員退休人數按年別分",
-    "ageTable": "公務人員退休人數按年齡分",
-    "minYear": 100
+  "_mocsYearbook說明": "銓敘部《銓敘統計年報》：全國公務人力統計資料平台每年一份整本年報 ODS（網址中的 {roc} 為民國年）。每次更新從今年往前找出最新一年的年報並重新下載；較舊年度只在快取沒有時下載一次（舊年報不會再變）。tables 以「表格標題」比對（表號每年不同，所以不用表號），比對前會先去掉標題中的空白。民國 94 年版的標題格式不同，所以 minYear 設為 95。已下載的年版會存在 data/raw/mocs_yb（每年一個檔）；之後若在 tables 新增表格，請刪除該資料夾，下次更新會全部重抓。",
+  "mocsYearbook": {
+    "pageUrl": "https://opendata.mocs.gov.tw/webMain.aspx?k=defjsp2&mode=3",
+    "url": "https://opendata.mocs.gov.tw/year/year{roc}.ods",
+    "minYear": 95,
+    "tables": {
+      "staff_year": "全國公務人員人數按年別分",
+      "staff_age": "全國公務人員人數按年齡分$",
+      "ret_year": "銓敘部辦理公務人員退休人數按年別分",
+      "ret_age": "銓敘部辦理公務人員退休人數按年齡分$",
+      "surv_year": "辦理公務人員撫卹人數按年別分",
+      "gei_ins": "保險被保險人數按年別分",
+      "gei_fin": "保險財務收支",
+      "gei_res": "保險準備金",
+      "pspf_mem": "參加公務人員退休撫卹基金人數按年別分",
+      "pspf_ret_year": "參加退撫基金公教人員退休.*按年別分",
+      "pspf_ret_age_civ": "參加退撫基金公務人員退休.*按年齡分",
+      "pspf_ret_age_edu": "參加退撫基金教育人員退休.*按年齡分",
+      "pspf_surv_year": "參加退撫基金公教人員撫卹人數按年別分",
+      "pspf_refund": "發還原繳付基金費用人數按年別分",
+      "pspf_assets": "退休撫卹基金資產明細",
+      "pspf_fin": "退休撫卹基金收支概況",
+      "pspf_yield": "退休撫卹基金.*收益分析",
+      "sav_mem": "退撫儲金參加",
+      "sav_fin": "退撫儲金概況"
+    }
   },
   "_actuarial說明": "退撫基金精算報告：每次更新讀取退撫基金管理局「基金精算報告書」列表頁，以 pattern 比對連結文字找出最新一次報告，與 config/actuarial.json 已有的次別比較，有新報告就在儀表板提醒。實際下載 PDF、擷取表格與驗算由另一個工作流程「更新精算報告」（scripts/actuarial-extract.js）執行；minNo 為擷取的最早次別（更早的報告格式與制度不同）。",
   "actuarial": {
