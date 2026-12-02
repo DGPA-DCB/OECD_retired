@@ -121,7 +121,8 @@ details.def .def-body b { color: var(--text-primary); }
       <button class="btn primary" id="exportAll" title="匯出各分頁目前打開的指標（依畫面順序），含表格與可編輯的 Excel 圖表">匯出全部 Excel</button>
     </div>
     <div class="tabs" role="tablist" aria-label="儀表板分頁" id="tabs">
-      <button role="tab" id="tabbtn-fund" data-tab="fund" aria-controls="tab-fund" aria-selected="true">退撫與退休基金</button>
+      <button role="tab" id="tabbtn-fund" data-tab="fund" aria-controls="tab-fund" aria-selected="true">公務人員退撫</button>
+      <button role="tab" id="tabbtn-pool" data-tab="pool" aria-controls="tab-pool" aria-selected="false" tabindex="-1">各類退休基金比較</button>
       <button role="tab" id="tabbtn-ins" data-tab="ins" aria-controls="tab-ins" aria-selected="false" tabindex="-1">社會保險費率與津貼</button>
       <button role="tab" id="tabbtn-oecd" data-tab="oecd" aria-controls="tab-oecd" aria-selected="false" tabindex="-1">OECD 國際比較</button>
       <button role="tab" id="tabbtn-cmp" data-tab="cmp" aria-controls="tab-cmp" aria-selected="false" tabindex="-1">跨指標比較</button>
@@ -143,10 +144,14 @@ details.def .def-body b { color: var(--text-primary); }
     找不到資料檔 <code>data/data.js</code>。請在本資料夾雙擊 <b>一鍵更新資料.bat</b>，完成後會自動開啟本頁。
   </div>
   <section class="tab active" id="tab-fund">
-    <p class="intro">公教人員退撫基金的規模、收益、參加人數與收支，並與勞保、勞退新制、國保等基金對照。點圖例可顯示／隱藏該數列；各圖下方可展開資料表；每張卡片右上角可單獨匯出 Excel（含可編輯圖表）。要把不同頁的指標放在一起看，請用「跨指標比較」分頁。</p>
+    <p class="intro">我國公務人員（及參加同一退撫基金的教育、軍職人員）的人力結構、退休與撫卹、退撫基金財務與精算、112 年 7 月起的個人專戶制退撫儲金，以及公教人員保險。依序為：人員 → 退休與撫卹 → 退撫基金 → 精算 → 個人專戶制 → 公保。點圖例可顯示／隱藏該數列；各圖下方可展開資料表；每張卡片右上角可單獨匯出 Excel（含可編輯圖表）。用「指標選單」可只打開需要的指標並調整順序。</p>
     <div id="fund-banner"></div>
     <div class="kpis" id="kpi-fund"></div>
     <div class="grid" id="grid-fund"></div>
+  </section>
+  <section class="tab" id="tab-pool">
+    <p class="intro">退撫基金與勞保、勞退新制、國保等基金的收益率與規模對照，以及國發會彙整的各職業退休金制度比較。要把不同頁的指標放在一起看，請用「跨指標比較」分頁。</p>
+    <div class="grid" id="grid-pool"></div>
   </section>
   <section class="tab" id="tab-ins">
     <p class="intro">勞保、國保費率與給付額度，以及老農津貼。標示「人工確認」的數值來自「人工確認參數」頁，無法由開放平台自動取得。</p>
@@ -318,12 +323,12 @@ function buildDomestic() {
   tables('np_fund_annual').forEach(t => { const h = t.header, cs = col(h, /運用餘額/), cr = col(h, /收益率/);
     t.rows.forEach(r => { put(r[0], 'nr', num(r[cr])); put(r[0], 'ns', yi(num(r[cs]))); }); });
   const years = Object.keys(byYear).map(Number).filter(y => y >= 2010).sort();
-  add({ id: 'fund_ret', tab: 'fund', title: '四大基金年度收益率', sub: '單位：%；年度整體收益率', unit: '%',
+  add({ id: 'fund_ret', tab: 'pool', title: '四大基金年度收益率', sub: '單位：%；年度整體收益率', unit: '%',
     src: '退撫基金管理局（data.gov.tw 172649、176686）；勞動基金運用局（57162、57161、57169）。勞保基金 2022 年起為普通事故部分。',
     table: { columns: ['年度', '退撫基金', '勞工保險基金', '新制勞工退休基金', '國民年金保險基金'],
       rows: years.map(y => [String(y), byYear[y].fr ?? null, byYear[y].lr ?? null, byYear[y].pr ?? null, byYear[y].nr ?? null]) },
     chart: { type: 'line', series: [1, 2, 3, 4].map(c => ({ col: c })) } });
-  add({ id: 'fund_size', tab: 'fund', title: '四大基金運用規模', sub: '單位：億元；年底基金運用結餘／餘額', unit: '億元',
+  add({ id: 'fund_size', tab: 'pool', title: '四大基金運用規模', sub: '單位：億元；年底基金運用結餘／餘額', unit: '億元',
     src: '退撫基金管理局（data.gov.tw 172649、176686）；勞動基金運用局（57162、57161、57169）。勞保基金 2022 年起為普通事故部分。',
     table: { columns: ['年度', '退撫基金', '勞工保險基金', '新制勞工退休基金', '國民年金保險基金'],
       rows: years.map(y => [String(y), byYear[y].fs ?? null, byYear[y].ls ?? null, byYear[y].ps ?? null, byYear[y].ns ?? null]) },
@@ -337,7 +342,7 @@ function buildDomestic() {
   tables('lp_fund_monthly').forEach(t => { const cr = col(t.header, /^收益率/); t.rows.forEach(r => putM(isoYM(r[0]), 'p', r2(num(r[cr])))); });
   tables('np_fund_monthly').forEach(t => { const cr = col(t.header, /收益率/); t.rows.forEach(r => putM(isoYM(r[0]), 'n', num(r[cr]))); });
   const mk = Object.keys(byM).map(Number).sort().slice(-13);
-  add({ id: 'fund_ytd', tab: 'fund', title: '各基金當年度累計收益率（近 13 個月）', sub: '單位：%；每年 1 月重新起算', unit: '%',
+  add({ id: 'fund_ytd', tab: 'pool', title: '各基金當年度累計收益率（近 13 個月）', sub: '單位：%；每年 1 月重新起算', unit: '%',
     src: '退撫基金每月經營概況（177058 等）；勞動基金運用局每月經營概況（31696、31705）。勞保基金每月資料集已停更於 2022 年，故不列入。',
     table: { columns: ['年月', '退撫基金', '新制勞工退休基金', '國民年金保險基金'], rows: mk.map(k => [byM[k].ym.iso, byM[k].f ?? null, byM[k].p ?? null, byM[k].n ?? null]) },
     chart: { type: 'line', series: [1, 2, 3].map(c => ({ col: c })) } });
@@ -373,44 +378,194 @@ function buildDomestic() {
       rows: rf.rows.map(r => [r[1] + '年', r[0] + '年', yi(num(r[2])), yi(num(r[3])), yi(num(r[4])), yi(num(r[5])), yi(num(r[6]))]) },
     chart: { type: 'colStacked', series: [2, 3, 4, 5, 6].map(c => ({ col: c })) } });
 
-  /* --- civil-servant retirements (MOCS statistical yearbook) --- */
-  D._retAge = null;
-  const mo = D.mocsRetire && D.mocsRetire.data;
-  if (mo && mo.years && mo.years.length) {
-    const ys = mo.years.slice().sort((a, b) => a.ad - b.ad), ag = (mo.ages || []).slice().sort((a, b) => a.roc - b.roc);
-    const srcM = `銓敘部《銓敘統計年報》（最新為民國 ${mo.latest} 年版）「銓敘部辦理公務人員退休人數」統計表。範圍為銓敘部辦理之公務人員，不含教育人員與軍職人員。`;
-    add({ id: 'civ_retire', tab: 'fund', title: '公務人員歷年退休人數', sub: '單位：人；依退休金種類', unit: '人',
-      def: '<p><b>退休人數</b>：銓敘部當年度審定退休之公務人員人數。「月退休金」含兼領二分之一月退休金者；「一次退休金」為一次領取者。</p><p>人數變化會受年金改革、法定起支年齡調整與各年齡層人數影響。</p>',
-      src: srcM, table: { columns: ['年度', '月退休金（含兼領）', '一次退休金', '合計'], rows: ys.map(y => [String(y.ad), y.monthly, y.lump, y.total]) },
+  /* --- MOCS statistical yearbook (opendata.mocs.gov.tw: one ODS per year; table cells kept by position) --- */
+  {   /* block scope: the yearbook helpers below do not leak into the rest of buildDomestic */
+  D._retAge = null; D._staff = null;
+  const YB = D.mocsYearbook && D.mocsYearbook.years && Object.keys(D.mocsYearbook.years).length ? D.mocsYearbook : null;
+  const cl = s => String(s == null ? '' : s).replace(/\s+/g, '');
+  const yn = v => { const s = cl(v).replace(/,/g, '').replace(/[－—–]/g, '-'); if (s === '') return null; if (s === '-') return 0; const x = Number(s); return isFinite(x) ? x : null; };   // '-' means zero in the yearbook
+  const k2y = v => v == null ? null : r2(v / 1e5, 1);   // 千元 -> 億元
+  /** the same table in every yearbook, newest first */
+  const ybEd = key => YB ? Object.keys(YB.years).map(Number).sort((a, b) => b - a).map(roc => ({ roc, t: YB.years[roc][key] })).filter(e => e.t && e.t.rows) : [];
+  const ybAD = r => { const m = /^(?:FY)?(\d{4})$/.exec(cl(r[1])); return m ? +m[1] : null; };
+  const ybHead = t => { const first = t.rows.findIndex(r => ybAD(r) || /^總計$/.test(cl(r[0]))); return t.rows.slice(0, first < 0 ? 6 : first); };
+  /** columns whose header cell matches re (header = rows above the first data row) */
+  const ybCols = (t, re, from = 2) => { const out = []; ybHead(t).forEach(h => h.forEach((c, i) => { if (i >= from && re.test(cl(c)) && !out.includes(i)) out.push(i); })); return out; };
+  const ybCol = (t, re, from) => { const c = ybCols(t, re, from); return c.length ? c[0] : -1; };
+  const sumCols = (r, cs) => cs.length ? cs.reduce((s, i) => s + (yn(r[i]) || 0), 0) : null;
+  /** year series: each yearbook covers 10 years; the newest yearbook wins for a year, older ones fill earlier years */
+  const ybSeries = (key, pick) => { const out = {}; ybEd(key).forEach(e => e.t.rows.forEach((r, i) => { const ad = ybAD(r); if (ad && !(ad in out)) { const v = pick(r, e.t, i); if (v) out[ad] = v; } }));
+    return Object.keys(out).map(Number).sort((a, b) => a - b).map(ad => [ad, out[ad]]); };
+  /** age rows of one yearbook table: '44歲以下' -> 44, '66歲以上' -> 66 (first block only) */
+  const ybAgeRows = t => { const seen = new Set(), out = []; t.rows.forEach(r => { const m = /^(\d{2})歲/.exec(cl(r[0])); if (m && !seen.has(+m[1])) { seen.add(+m[1]); out.push([+m[1], r]); } }); return out; };
+  const ageAvg = (key, c) => ybEd(key).map(e => { const d = ybAgeRows(e.t).map(([a, r]) => [a, yn(r[c]) || 0]), n = d.reduce((s, x) => s + x[1], 0);
+    return n ? { roc: e.roc, ad: e.roc + 1911, n, avg: r2(d.reduce((s, x) => s + x[0] * x[1], 0) / n, 2), dist: d } : null; }).filter(Boolean).sort((a, b) => a.ad - b.ad);
+  const ybRoc = YB ? Math.max(...Object.keys(YB.years).map(Number)) : null;
+  const ybSrc = (tbl, extra) => `銓敘部《銓敘統計年報》「${tbl}」（全國公務人力統計資料平台，民國 95～${ybRoc} 年版，最新年版優先）${extra ? '；' + extra : ''}。`;
+  const yrows = (ser, f) => ser.map(([y, v]) => [String(y)].concat(f(v)));
+
+  /* 1. people */
+  const staff = ybSeries('staff_year', (r, t, i) => { const m = t.rows[i + 1], f = t.rows[i + 2];
+    return m && f && /^男/.test(cl(m[0])) && /^女/.test(cl(f[0])) ? { tot: yn(r[2]), m: yn(m[2]), f: yn(f[2]) } : null; });
+  if (staff.length) {
+    const L = staff[staff.length - 1][1]; D._staff = { ad: staff[staff.length - 1][0], tot: L.tot, avg: null };
+    add({ id: 'civ_staff', tab: 'fund', title: '全國公務人員人數', sub: '單位：人；年底；依性別', unit: '人',
+      def: '<p><b>全國公務人員</b>：銓敘統計範圍內的中央與地方行政機關、公營事業機構、衛生醫療機構人員及公立學校職員；不含公立學校教師、軍職人員與約聘僱人員。</p>',
+      src: ybSrc('全國公務人員人數按年別分'),
+      table: { columns: ['年底', '男性', '女性', '合計', '女性比率(%)'], rows: yrows(staff, v => [v.m, v.f, v.tot, v.tot ? r2(v.f / v.tot * 100, 1) : null]) },
       chart: { type: 'colStacked', series: [{ col: 1 }, { col: 2 }] } });
-    if (ag.length) {
-      const last = ag[ag.length - 1]; D._retAge = last;
-      const share = (a, from) => r2(a.dist.filter(d => d[0] >= from).reduce((s, d) => s + d[1], 0) / a.n * 100, 1);
-      add({ id: 'civ_ret_age', tab: 'fund', title: '公務人員平均退休年齡', sub: '單位：歲；依各年齡退休人數加權平均', unit: '歲',
-        def: '<p><b>平均退休年齡</b>：以年報「退休人數按年齡分」各年齡的退休人數加權平均。表中最低年齡組（44 歲以下）與最高年齡組以該組標示的年齡計算，所以是近似值。</p><p>這是<b>實際退休行為</b>，可和 OECD 的「實際退出勞動市場平均年齡」「法定退休年齡」對照；但 OECD 指標涵蓋全體勞動者，這裡只含公務人員，定義不同，僅供參考。</p>',
-        src: srcM + `年報頁面自民國 100 年版起才有試算表附件，目前取得 ${ag[0].ad}～${last.ad} 年。`,
-        table: { columns: ['年度', '平均退休年齡(歲)', '60歲以上占比(%)', '55歲以下占比(%)', '退休人數'], rows: ag.map(a => [String(a.ad), a.avg, share(a, 60), r2(100 - share(a, 56), 1), a.n]) },
-        chart: { type: 'line', series: [{ col: 1 }], min: Math.min(55, Math.floor(Math.min(...ag.map(a => a.avg)) - 1)) } });
-      /* age distribution: pick one year, or up to 8 years to compare */
-      const allY = ag.map(a => a.ad);
-      DIST.years = DIST.years.filter(y => allY.includes(y)).slice(0, 8); if (!DIST.years.length) DIST.years = [last.ad];
-      Object.keys(DIST.slot).forEach(y => { if (!DIST.years.includes(+y)) delete DIST.slot[y]; });
-      DIST.years.forEach(y => { if (DIST.slot[y] == null) { const used = Object.values(DIST.slot); let s = 0; while (used.includes(s)) s++; DIST.slot[y] = s; } });
-      const selA = ag.filter(a => DIST.years.includes(a.ad)), pct = DIST.mode === 'pct';
-      const ages = [...new Set(selA.flatMap(a => a.dist.map(d => d[0])))].sort((x, y) => x - y);
-      const val = (a, age) => { const d = a.dist.find(x => x[0] === age); return d ? (pct ? r2(d[1] / a.n * 100, 1) : d[1]) : (pct ? 0 : 0); };
-      const pal = SERIES();
-      const ctl = `<div class="toolbar" style="margin-top:8px"><span class="meta">顯示</span>
-          <button class="chip ychip" data-distmode="n" aria-pressed="${!pct}">人數</button><button class="chip ychip" data-distmode="pct" aria-pressed="${pct}">占當年退休人數比率</button></div>
-        <div class="chips" role="group" aria-label="選擇年度">${allY.map(y => { const i = DIST.years.indexOf(y); return `<button class="chip ychip" data-distyear="${y}" aria-pressed="${i >= 0}" title="點選加入／移除此年度（最多 8 個）">${i >= 0 ? `<span class="sw" style="background:${pal[DIST.slot[y] % 8]}"></span>` : ''}${y}</button>`; }).join('')}
-          <button class="chip ychip" data-distyear="latest" aria-pressed="false" title="只看最新年度">只看 ${last.ad}</button></div>
-        <div class="meta" style="margin-top:6px">點年度可加入或移除（最多 8 個）。只選一個年度時顯示長條圖，選多個年度時改為折線圖以便比較。</div>`;
-      add({ id: 'civ_ret_dist', tab: 'fund', wide: true, title: '公務人員退休年齡分布', sub: `${selA.map(a => a.ad).join('、')} 年；單位：${pct ? '%（占當年退休人數）' : '人'}`, unit: pct ? '%' : '人',
-        def: '<p><b>退休年齡分布</b>：年報「退休人數按年齡分」各年齡的退休人數。最低組為 44 歲以下、最高組為 66 歲以上。</p><p>各年度退休總人數差異大（例如 2021 年 5,746 人、2025 年 11,229 人），跨年度比較時建議切換為「占當年退休人數比率」，看的是分布形狀而不是人數多寡。</p>',
-        controls: ctl, src: srcM,
-        table: { columns: ['年齡'].concat(selA.map(a => a.ad + ' 年')), rows: ages.map((age, i) => [age + '歲' + (i === 0 ? '以下' : i === ages.length - 1 ? '以上' : '')].concat(selA.map(a => val(a, age)))) },
-        chart: { type: selA.length > 1 ? 'line' : 'col', series: selA.map((a, i) => ({ col: i + 1 })), slots: selA.map(a => DIST.slot[a.ad]), min: 0 } });
-    }
+  }
+  const bands = [['未滿35歲', 0, 34], ['35-44歲', 35, 44], ['45-54歲', 45, 54], ['55-64歲', 55, 64], ['65歲以上', 65, 200]];
+  const sa = ybEd('staff_age').map(e => { const t = e.t, tot = t.rows.find(r => cl(r[0]) === '總計'); if (!tot) return null;
+    const b = bands.map(() => 0); let ok = false;
+    ybHead(t).forEach(h => h.forEach((c, i) => { if (i < 2) return; const s = cl(c); let m, lo = null;
+      if ((m = /^(\d+)[-~～至](\d+)歲$/.exec(s))) lo = +m[1]; else if ((m = /^(\d+)歲以上$/.exec(s))) lo = +m[1]; else if (/^未滿\d+歲$/.test(s)) lo = 0;
+      const v = lo == null ? null : yn(tot[i]); if (v == null) return; ok = true; b[bands.findIndex(a => lo >= a[1] && lo <= a[2])] += v; }));
+    const ai = ybCol(t, /平均年齡/), n = yn(tot[2]);
+    return ok && n ? { ad: e.roc + 1911, n, b, avg: ai >= 0 ? yn(tot[ai]) : null } : null; }).filter(Boolean).sort((a, b) => a.ad - b.ad);
+  if (sa.length) {
+    if (D._staff) D._staff.avg = sa[sa.length - 1].avg;
+    add({ id: 'civ_staff_age', tab: 'fund', title: '全國公務人員年齡結構', sub: '單位：人；年底；表內另列平均年齡與 55 歲以上占比', unit: '人',
+      def: '<p>依年報「全國公務人員人數按年齡分」的年齡組人數歸併為 5 組。<b>55 歲以上占比</b>可看出未來 10 年內可能退休的人力比重；<b>平均年齡</b>為年報公布值。</p>',
+      src: ybSrc('全國公務人員人數按年齡分'),
+      table: { columns: ['年底'].concat(bands.map(a => a[0]), ['合計', '55歲以上占比(%)', '平均年齡(歲)']),
+        rows: sa.map(a => [String(a.ad)].concat(a.b, [a.n, r2((a.b[3] + a.b[4]) / a.n * 100, 1), a.avg])) },
+      chart: { type: 'colStacked', series: bands.map((_, i) => ({ col: i + 1 })) } });
+  }
+
+  /* 2. retirements and survivor relief */
+  const rety = ybSeries('ret_year', r => yn(r[2]) != null ? { total: yn(r[2]), lump: yn(r[5]), monthly: yn(r[8]) } : null);
+  const srcR = t => ybSrc(t, '範圍為銓敘部審定之公務人員，不含教育人員與軍職人員');
+  if (rety.length) add({ id: 'civ_retire', tab: 'fund', title: '公務人員歷年退休人數', sub: '單位：人；依退休金種類', unit: '人',
+    def: '<p><b>退休人數</b>：銓敘部當年度審定退休之公務人員人數。「月退休金」含兼領月退休金者；「一次退休金」為一次領取者。</p><p>人數變化會受年金改革、法定起支年齡調整與各年齡層人數影響。</p>',
+    src: srcR('銓敘部辦理公務人員退休人數按年別分'), table: { columns: ['年度', '月退休金（含兼領）', '一次退休金', '合計'], rows: yrows(rety, v => [v.monthly, v.lump, v.total]) },
+    chart: { type: 'colStacked', series: [{ col: 1 }, { col: 2 }] } });
+  const ag = ageAvg('ret_age', 2), agC = ageAvg('pspf_ret_age_civ', 3), agE = ageAvg('pspf_ret_age_edu', 3);
+  if (ag.length) {
+    const last = ag[ag.length - 1]; D._retAge = last;
+    const share = (a, from) => r2(a.dist.filter(d => d[0] >= from).reduce((s, d) => s + d[1], 0) / a.n * 100, 1);
+    const yrsA = [...new Set(ag.concat(agC, agE).map(a => a.ad))].sort((x, y) => x - y), at = (arr, y) => { const a = arr.find(x => x.ad === y); return a ? a.avg : null; };
+    add({ id: 'civ_ret_age', tab: 'fund', title: '平均退休年齡：公務人員與教育人員', sub: '單位：歲；依各年齡退休人數加權平均', unit: '歲',
+      def: '<p><b>平均退休年齡</b>：以年報「退休人數按年齡分」各年齡的退休人數加權平均；最低年齡組（44 歲以下）與最高年齡組以該組標示的年齡計算，所以是近似值。</p><p><b>公務人員（銓敘部審定）</b>為銓敘部辦理的全部公務人員退休案；<b>參加退撫基金之公務人員／教育人員</b>取自退撫基金管理局的統計，只計退休（不含資遣與政務人員退職），範圍與前者略有不同。</p><p>這是<b>實際退休行為</b>，可和 OECD 的「實際退出勞動市場平均年齡」「法定退休年齡」對照；但 OECD 指標涵蓋全體勞動者，定義不同，僅供參考。</p>',
+      src: ybSrc('銓敘部辦理公務人員退休人數按年齡分」「參加退撫基金公務人員／教育人員退休退職資遣人數按年齡分'),
+      table: { columns: ['年度', '公務人員（銓敘部審定）', '參加退撫基金之公務人員', '參加退撫基金之教育人員', '公務人員 60 歲以上占比(%)', '公務人員 55 歲以下占比(%)', '公務人員退休人數'],
+        rows: yrsA.map(y => { const a = ag.find(x => x.ad === y); return [String(y), at(ag, y), at(agC, y), at(agE, y), a ? share(a, 60) : null, a ? r2(100 - share(a, 56), 1) : null, a ? a.n : null]; }) },
+      chart: { type: 'line', series: [{ col: 1 }, { col: 2 }, { col: 3 }], min: Math.min(50, Math.floor(Math.min(...ag.concat(agC, agE).map(a => a.avg)) - 1)) } });
+    /* age distribution: pick one year, or up to 8 years to compare */
+    const allY = ag.map(a => a.ad);
+    DIST.years = DIST.years.filter(y => allY.includes(y)).slice(0, 8); if (!DIST.years.length) DIST.years = [last.ad];
+    Object.keys(DIST.slot).forEach(y => { if (!DIST.years.includes(+y)) delete DIST.slot[y]; });
+    DIST.years.forEach(y => { if (DIST.slot[y] == null) { const used = Object.values(DIST.slot); let s = 0; while (used.includes(s)) s++; DIST.slot[y] = s; } });
+    const selA = ag.filter(a => DIST.years.includes(a.ad)), pct = DIST.mode === 'pct';
+    const ages = [...new Set(selA.flatMap(a => a.dist.map(d => d[0])))].sort((x, y) => x - y);
+    const val = (a, age) => { const d = a.dist.find(x => x[0] === age); return d ? (pct ? r2(d[1] / a.n * 100, 1) : d[1]) : 0; };
+    const pal = SERIES();
+    const ctl = `<div class="toolbar" style="margin-top:8px"><span class="meta">顯示</span>
+        <button class="chip ychip" data-distmode="n" aria-pressed="${!pct}">人數</button><button class="chip ychip" data-distmode="pct" aria-pressed="${pct}">占當年退休人數比率</button></div>
+      <div class="chips" role="group" aria-label="選擇年度">${allY.map(y => { const i = DIST.years.indexOf(y); return `<button class="chip ychip" data-distyear="${y}" aria-pressed="${i >= 0}" title="點選加入／移除此年度（最多 8 個）">${i >= 0 ? `<span class="sw" style="background:${pal[DIST.slot[y] % 8]}"></span>` : ''}${y}</button>`; }).join('')}
+        <button class="chip ychip" data-distyear="latest" aria-pressed="false" title="只看最新年度">只看 ${last.ad}</button></div>
+      <div class="meta" style="margin-top:6px">點年度可加入或移除（最多 8 個）。只選一個年度時顯示長條圖，選多個年度時改為折線圖以便比較。</div>`;
+    add({ id: 'civ_ret_dist', tab: 'fund', wide: true, title: '公務人員退休年齡分布', sub: `${selA.map(a => a.ad).join('、')} 年；單位：${pct ? '%（占當年退休人數）' : '人'}`, unit: pct ? '%' : '人',
+      def: '<p><b>退休年齡分布</b>：年報「銓敘部辦理公務人員退休人數按年齡分」各年齡的退休人數。最低組為 44 歲以下、最高組為 66 歲以上。</p><p>各年度退休總人數差異大，跨年度比較時建議切換為「占當年退休人數比率」，看的是分布形狀而不是人數多寡。</p>',
+      controls: ctl, src: srcR('銓敘部辦理公務人員退休人數按年齡分'),
+      table: { columns: ['年齡'].concat(selA.map(a => a.ad + ' 年')), rows: ages.map((age, i) => [age + '歲' + (i === 0 ? '以下' : i === ages.length - 1 ? '以上' : '')].concat(selA.map(a => val(a, age)))) },
+      chart: { type: selA.length > 1 ? 'line' : 'col', series: selA.map((a, i) => ({ col: i + 1 })), slots: selA.map(a => DIST.slot[a.ad]), min: 0 } });
+  }
+  const pr = ybSeries('pspf_ret_year', r => yn(r[2]) != null ? [yn(r[5]), yn(r[4]), yn(r[6]), yn(r[7]), yn(r[8]), yn(r[2])] : null);
+  if (pr.length) add({ id: 'pspf_retire', tab: 'fund', title: '參加退撫基金公教人員退休、退職、資遣人數', sub: '單位：人；公務人員＋教育人員', unit: '人',
+    def: '<p>退撫基金管理局統計參加退撫基金的公務人員與教育人員（不含軍職人員）當年度退休、政務人員退職與資遣的人數。</p><p>民國 105～107 年與 113～114 年的高峰分別對應年金改革前與屆齡退休潮。</p>',
+    src: ybSrc('參加退撫基金公教人員退休退職資遣人數按年別分', '資料來源為公務人員退休撫卹基金管理局'),
+    table: { columns: ['年度', '月退休金', '一次退休金', '兼領', '政務人員退職', '資遣', '合計'], rows: pr.map(([y, v]) => [String(y)].concat(v)) },
+    chart: { type: 'colStacked', series: [1, 2, 3, 4, 5].map(c => ({ col: c })) } });
+  const sv = ybSeries('surv_year', r => yn(r[2]) != null ? [yn(r[8]), yn(r[5]), yn(r[2])] : null);
+  const svp = Object.fromEntries(ybSeries('pspf_surv_year', r => yn(r[2]) != null ? [yn(r[2])] : null).map(([y, v]) => [y, v[0]]));
+  if (sv.length) add({ id: 'civ_surv', tab: 'fund', title: '公務人員撫卹人數', sub: '單位：人；依撫卹金種類', unit: '人',
+    def: '<p><b>撫卹</b>：公務人員在職死亡時，依法給與遺族的撫卹金。「兼領月及一次撫卹金」在 107 年 6 月 30 日以前為兼領年撫卹金及一次撫卹金。</p><p>表內另列「參加退撫基金公教人員撫卹人數」（含教育人員）供參考。</p>',
+    src: srcR('銓敘部辦理公務人員撫卹人數按年別分') + '公教合計數取自「參加退撫基金公教人員撫卹人數按年別分」。',
+    table: { columns: ['年度', '兼領月（年）及一次撫卹金', '一次撫卹金', '合計', '參加退撫基金公教人員撫卹人數'], rows: sv.map(([y, v]) => [String(y)].concat(v, [svp[y] ?? null])) },
+    chart: { type: 'colStacked', series: [{ col: 1 }, { col: 2 }] } });
+
+  /* 3. pension fund (yearly, from the yearbook) */
+  const pm = ybSeries('pspf_mem', (r, t) => { const c = [/^公務人員$/, /^教育人員$/, /^軍職人員$/].map(re => ybCol(t, re, 3)); return c.every(i => i > 0) && yn(r[2]) != null ? c.map(i => yn(r[i])).concat([yn(r[2])]) : null; });
+  if (pm.length) add({ id: 'pspf_mem', tab: 'fund', title: '退撫基金參加人數（歷年年底）', sub: '單位：人；年底', unit: '人',
+    def: '<p>參加公務人員退休撫卹基金的在職人數。公教新進人員自 112 年 7 月 1 日起改採個人專戶制，不再參加退撫基金，人數會逐年減少。逐月資料見「退撫基金參加人數」。</p>',
+    src: ybSrc('參加公務人員退休撫卹基金人數按年別分', '資料來源為公務人員退休撫卹基金管理局'),
+    table: { columns: ['年底', '公務人員', '教育人員', '軍職人員', '合計'], rows: pm.map(([y, v]) => [String(y)].concat(v)) },
+    chart: { type: 'colStacked', series: [1, 2, 3].map(c => ({ col: c })) } });
+  const pf = ybSeries('pspf_fin', r => yn(r[2]) != null ? [k2y(yn(r[2])), k2y(yn(r[3])), k2y(yn(r[4]))] : null);
+  if (pf.length) add({ id: 'pspf_fin', tab: 'fund', title: '退撫基金年度收支', sub: '單位：億元；當年度', unit: '億元',
+    def: '<p><b>基金收入</b>：當年度收繳的退撫基金費用等收入；<b>退撫支出</b>：當年度支付的退休、撫卹、資遣等給付；<b>本金結餘</b>＝收入－支出，負值表示當年度收不敷支，需動用基金累積本金。</p><p>不含投資收益；投資收益見「退撫基金已實現收益率」。</p>',
+    src: ybSrc('公務人員退休撫卹基金收支概況按年別分', '資料來源為公務人員退休撫卹基金管理局'),
+    table: { columns: ['年度', '基金收入', '退撫支出', '本金結餘'], rows: pf.map(([y, v]) => [String(y)].concat(v)) },
+    chart: { type: 'line', series: [1, 2, 3].map(c => ({ col: c })) } });
+  const py = ybSeries('pspf_yield', r => yn(r[4]) != null ? [yn(r[4]), yn(r[6]), r2(yn(r[4]) - yn(r[6]), 2), k2y(yn(r[3]))] : null);
+  if (py.length) add({ id: 'pspf_yield', tab: 'fund', title: '退撫基金已實現收益率與法定最低收益率', sub: '單位：%', unit: '%',
+    def: '<p><b>已實現收益率</b>：當年度已實現的運用收益占平均運用資金的比率，不含未實現的評價損益，所以和「四大基金年度收益率」（含評價損益）不同。</p><p><b>法定最低收益率</b>：依法以臺灣銀行二年期定期存款利率計算；已實現收益低於法定最低收益時，差額由國庫補足。</p>',
+    src: ybSrc('公務人員退休撫卹基金整體運用收益分析表按年別分', '資料來源為公務人員退休撫卹基金管理局'),
+    table: { columns: ['年度', '已實現收益率(%)', '法定最低收益率(%)', '差距(百分點)', '已實現收益數(億元)'], rows: py.map(([y, v]) => [String(y)].concat(v)) },
+    chart: { type: 'line', series: [{ col: 1 }, { col: 2 }] } });
+  const assetG = [['銀行存款', /^銀行存款$/], ['票券', /^票券$/], ['股票', /^股票$/], ['受益憑證', /^受益憑證$/], ['債券', /^債券/], ['委託經營', /^委託經營$/], ['其他', /^(應收款項|預付款項|其他資產)$/]];
+  const pa = ybSeries('pspf_assets', (r, t) => yn(r[2]) != null ? assetG.map(g => { const cs = ybCols(t, g[1]); return cs.length ? k2y(sumCols(r, cs)) : null; }).concat([k2y(yn(r[2]))]) : null);
+  if (pa.length) add({ id: 'pspf_assets', tab: 'fund', title: '退撫基金資產配置', sub: '單位：億元；年底', unit: '億元',
+    def: '<p>退撫基金年底資產依類別區分。<b>委託經營</b>為委託國內外資產管理機構代為操作的部分；<b>其他</b>含應收款項、預付款項與其他資產。資產總額含尚未支付的應付款項，與「運用結餘」略有不同。</p>',
+    src: ybSrc('公務人員退休撫卹基金資產明細表按年別分', '資料來源為公務人員退休撫卹基金管理局'),
+    table: { columns: ['年底'].concat(assetG.map(g => g[0]), ['總計']), rows: pa.map(([y, v]) => [String(y)].concat(v)) },
+    chart: { type: 'colStacked', series: assetG.map((_, i) => ({ col: i + 1 })) } });
+  const rfd = ybSeries('pspf_refund', r => yn(r[2]) != null ? [yn(r[3]), yn(r[4]), yn(r[2])] : null);
+  if (rfd.length) add({ id: 'pspf_refund', tab: 'fund', title: '發還原繳付退撫基金費用人數', sub: '單位：人', unit: '人',
+    def: '<p>未符合退休條件而離職的公教人員，依法申請發還原繳付的退撫基金費用。107 年 6 月 30 日以前離職生效者，部分可同時領回政府繳付的部分；之後原則上只發還本人繳付的部分。</p>',
+    src: ybSrc('參加退撫基金公教人員發還原繳付基金費用人數按年別分', '資料來源為公務人員退休撫卹基金管理局'),
+    table: { columns: ['年度', '僅發還本人繳付', '發還本人及政府繳付', '合計'], rows: rfd.map(([y, v]) => [String(y)].concat(v)) },
+    chart: { type: 'colStacked', series: [{ col: 1 }, { col: 2 }] } });
+
+  /* 5. individual-account scheme (from 2023-07): one row per period of the latest yearbook */
+  const labelRows = (t, valueCols) => { const out = {}; let sec = '', sub = '';
+    t.rows.forEach(r => { const lab = cl(r[0]); if (!lab) return; const vals = valueCols.map(i => yn(r[i])); const has = vals.some(v => v != null);
+      if (!has) { sec = lab; sub = ''; return; } if (!/^(總計|公務人員|教育人員)$/.test(lab)) sub = lab;
+      const k = sec + '|' + (/^(總計|公務人員|教育人員)$/.test(lab) && sub && sub !== lab ? sub + '|' : '') + lab; if (!(k in out)) out[k] = vals; }); return out; };
+  const periodCols = t => { const h = ybHead(t).find(r => r.some(c => /^\d+年/.test(cl(c)))); return h ? h.map((c, i) => [i, cl(c).replace(/\(.*$/, '')]).filter(x => /^\d+年/.test(x[1])) : []; };
+  const sm = ybEd('sav_mem')[0], sf = ybEd('sav_fin')[0];
+  const pickL = (o, re) => { const k = Object.keys(o).find(x => re.test(x)); return k ? o[k] : []; };
+  if (sm) { const pc = periodCols(sm.t), o = labelRows(sm.t, pc.map(x => x[0]));
+    const g = re => pickL(o, re);
+    const cols = [[/^參加人數.*\|公務人員$/, '參加人數－公務人員'], [/^參加人數.*\|教育人員$/, '參加人數－教育人員'], [/^參加人數.*\|總計$/, '參加人數合計'], [/^參加機關.*\|總計$/, '參加機關（構）及學校數'], [/^自願增加.*\|總計$/, '自願增加提繳人數'],
+      [/^平均俸額\(.*\|公務人員$/, '平均俸額－公務人員(元)'], [/^平均俸額\(.*\|教育人員$/, '平均俸額－教育人員(元)'], [/^平均年齡.*\|公務人員$/, '平均年齡－公務人員(歲)'], [/^平均年齡.*\|教育人員$/, '平均年齡－教育人員(歲)'], [/^離退人數.*\|離職領回$/, '離職領回人數']];
+    add({ id: 'sav_mem', tab: 'fund', noCmp: true, title: '個人專戶制退撫儲金：參加人數', sub: '單位：人；年底（112 年為 7～12 月）', unit: '人',
+      def: '<p>公教人員 112 年 7 月 1 日以後初任者，改參加<b>個人專戶制退撫儲金</b>（確定提撥制），不再參加退撫基金。費用存入個人專戶，退休時依專戶累積本息領取。</p><p>表內另列參加機關數、自願增加提繳人數、平均俸額、平均年齡與離職領回人數。</p>',
+      src: ybSrc('公教人員個人專戶制退撫儲金參加及離退概況', '資料來源為公務人員退休撫卹基金管理局'),
+      table: { columns: ['期間'].concat(cols.map(c => c[1])), rows: pc.map((p, j) => [p[1]].concat(cols.map(c => { const v = g(c[0]); return v[j] ?? null; }))) },
+      chart: { type: 'colStacked', series: [{ col: 1 }, { col: 2 }] } }); }
+  if (sf) { const pc = periodCols(sf.t), o = labelRows(sf.t, pc.map(x => x[0])), g = re => pickL(o, re);
+    const money = [[/\|資產配置總計/, '資產總計'], [/\|銀行存款$/, '銀行存款'], [/\|指數股票型基金/, 'ETF'], [/\|受益憑證$/, '受益憑證'], [/\|債券$/, '債券'], [/\|基金收繳$/, '基金收繳'], [/\|基金給付$/, '基金給付']];
+    const rate = [[/統一運用\|期間收益率/, '統一運用期間收益率(%)'], [/保守型/, '保守型投資組合(%)'], [/穩健型/, '穩健型投資組合(%)'], [/積極型/, '積極型投資組合(%)']];
+    add({ id: 'sav_fin', tab: 'fund', noCmp: true, title: '個人專戶制退撫儲金：資產與收益', sub: '金額：億元；收益率：%', unit: '億元',
+      def: '<p>112 年 7 月至 113 年底為<b>統一運用</b>期間；114 年起參加人可選擇保守型、穩健型、積極型投資組合（<b>自主投資</b>），各組合收益率分列。</p><p>圖為年底資產配置；收繳、給付與收益率見資料表。</p>',
+      src: ybSrc('公教人員個人專戶制退撫儲金概況', '資料來源為公務人員退休撫卹基金管理局'),
+      table: { columns: ['期間'].concat(money.map(c => c[1] + '(億元)'), rate.map(c => c[1])), rows: pc.map((p, j) => [p[1]].concat(money.map(c => k2y(g(c[0])[j] ?? null)), rate.map(c => g(c[0])[j] || null)   /* '-' (no figure for that period) is read as 0 */)) },
+      chart: { type: 'colStacked', series: [2, 3, 4, 5].map(c => ({ col: c })) } }); }
+
+  /* 6. 公保 (insured persons, finance, reserve) */
+  const gi = ybSeries('gei_ins', r => yn(r[2]) != null ? [yn(r[2]), yn(r[5])] : null);
+  if (gi.length) add({ id: 'gei_ins', tab: 'fund', title: '公教人員保險被保險人數', sub: '單位：人；年底', unit: '人',
+    def: '<p><b>公教人員保險</b>：公務人員、公私立學校教職員等的被保險人數。<b>退休人員保險</b>為已停辦、僅存原有被保險人的舊制保險，人數逐年遞減。</p>',
+    src: ybSrc('公教人員各類保險被保險人數按年別分', '資料來源為臺灣銀行公教保險部'),
+    table: { columns: ['年底', '公教人員保險', '退休人員保險'], rows: gi.map(([y, v]) => [String(y)].concat(v)) },
+    chart: { type: 'line', series: [{ col: 1 }] } });
+  const gfin = ybEd('gei_fin').map(e => { const t = e.t, v = re => { const r = t.rows.find(x => re.test(cl(x[0]))); return r ? k2y(yn(r[2])) : null; };
+    return [e.roc + 1911, [v(/^保險費收入/), v(/^利息收入/), v(/^現金給付(金額)?$/), v(/^本年餘絀/), v(/^待?國庫撥補部分/)]]; })   /* labels changed over the years: 現金給付→現金給付金額, 國庫撥補部分→待國庫撥補部分 */.filter(x => x[1][0] != null).sort((a, b) => a[0] - b[0]);
+  if (gfin.length) add({ id: 'gei_fin', tab: 'fund', title: '公教人員保險財務收支', sub: '單位：億元；公教人員保險部分', unit: '億元',
+    def: '<p><b>保險費收入</b>與<b>現金給付金額</b>為當年度公保的主要收支；<b>本年餘絀</b>含投資損益，股市波動時變化很大。</p><p><b>國庫撥補</b>：被保險人請領養老給付時，依 88 年 5 月 30 日以前保險年資計給的部分由國庫負擔，加上國庫尚未撥補而衍生的利息。這部分不列在公保的「現金給付金額」中，所以本表的給付金額會比「公教人員保險現金給付金額」圖卡少。</p>',
+    src: ybSrc('公教人員各類保險財務收支概況', '每年版只有當年度，跨年度由各年版組成；資料來源為臺灣銀行公教保險部'),
+    table: { columns: ['年度', '保險費收入', '利息收入', '現金給付金額', '本年餘絀', '國庫撥補'], rows: gfin.map(([y, v]) => [String(y)].concat(v)) },
+    chart: { type: 'line', series: [1, 3, 4].map(c => ({ col: c })) } });
+  const resG = [['墊借國庫未撥補數', /墊借國庫/], ['銀行存款', /^銀行存款$/], ['短期票券', /票券/], ['股票及受益憑證', /股票/], ['債券', /^債券/]];
+  const gr = ybSeries('gei_res', (r, t) => yn(r[2]) != null ? resG.map(g => { const cs = ybCols(t, g[1]); return cs.length ? k2y(sumCols(r, cs)) : null; }).concat([k2y(yn(r[2]))]) : null);
+  if (gr.length) add({ id: 'gei_res', tab: 'fund', title: '公教人員保險準備金運用', sub: '單位：億元；年底', unit: '億元',
+    def: '<p>公保準備金年底的運用分布。<b>墊借國庫未撥補數</b>是應由國庫撥補、但尚未撥付而由準備金先行墊付的金額。</p>',
+    src: ybSrc('公教人員保險準備金管理運用概況', '資料來源為臺灣銀行公教保險部'),
+    table: { columns: ['年底'].concat(resG.map(g => g[0]), ['合計']), rows: gr.map(([y, v]) => [String(y)].concat(v)) },
+    chart: { type: 'colStacked', series: resG.map((_, i) => ({ col: i + 1 })) } });
+
   }
 
   /* --- actuarial valuation reports (config/actuarial.json, filled by the "更新精算報告" workflow) --- */
@@ -476,7 +631,7 @@ function buildDomestic() {
   /* --- 國發會 cross-scheme --- */
   const ndc = (key, id, title, sub, unit, srcText) => { const t = tables(key)[0]; if (!t) return;
     const cols = t.header.map((h, i) => i === 0 ? '年度' : h.replace(/\[.*?\]/g, '').trim());
-    add({ id, tab: 'fund', title, sub, unit, src: srcText,
+    add({ id, tab: 'pool', title, sub, unit, src: srcText,
       table: { columns: cols, rows: t.rows.map(r => [String(r[0]), ...r.slice(1, cols.length).map(num)]) },
       chart: { type: 'line', series: cols.slice(1).map((_, i) => ({ col: i + 1 })) } }); };
   ndc('ndc_fund_size', 'ndc_size', '各職業退休金制度基金規模', '單位：億元', '億元', '國家發展委員會「近年職業別退休金基金運用規模」（data.gov.tw 157823）。');
@@ -546,7 +701,7 @@ function buildDomestic() {
       D._gei = { general: rows[0][1], range: lo != null ? `${lo}%–${hi}%` : '', share: (g[is] || '').split(/\n/)[0] }; }
     const rr = gr.rows.find(r => /退休人員保險/.test(r[ik])); if (rr) rows.push(['退休人員保險', num(String(rr[ir]).replace('%', ''))]);
     const via = (gr.item.via === 'mirror') ? '（臺灣銀行原始網址有機器人驗證，自動改用 data.gov.tw 平台轉檔副本，非即時）' : '';
-    add({ id: 'gei_rate', tab: 'ins', title: '公教人員保險費率', sub: '單位：%（占保俸）' + (D._gei && D._gei.range ? `；法定區間 ${D._gei.range}` : ''), unit: '%',
+    add({ id: 'gei_rate', tab: 'fund', title: '公教人員保險費率', sub: '單位：%（占保俸）' + (D._gei && D._gei.range ? `；法定區間 ${D._gei.range}` : ''), unit: '%',
       src: '臺灣銀行「臺灣銀行公保保險種類」（data.gov.tw 31986）' + via + (D._gei && D._gei.share ? '。分擔：' + D._gei.share : ''),
       table: { columns: ['費率項目', '費率(%)'], rows: rows.filter(r => r[1] != null) }, chart: { type: 'barh', series: [{ col: 1 }] } }); }
 
@@ -1014,7 +1169,14 @@ document.addEventListener('drop', e => {
   LAYOUT.order[tab] = ids; saveLayout(); renderTab(tab, true);
 });
 document.addEventListener('dragend', () => { dragPid = null; clearDropMarks(); });
-function rebuildAll() { P.length = 0; buildDomestic(); buildOECD(); }
+/* default card order of the 公務人員退撫 tab: people -> retirement -> fund -> actuarial -> individual accounts -> 公保 */
+const FUND_ORDER = ['civ_staff', 'civ_staff_age', 'civ_retire', 'civ_ret_age', 'civ_ret_dist', 'pspf_retire', 'civ_surv',
+  'fund_mem', 'pspf_mem', 'fund_flow', 'pspf_fin', 'pspf_yield', 'pspf_assets', 'fund_reform', 'pspf_refund',
+  'act_fund', 'act_rate', 'act_bal', 'act_sub', 'act_hist', 'sav_mem', 'sav_fin', 'gei', 'gei_amt', 'gei_cnt', 'gei_ins', 'gei_fin', 'gei_res', 'gei_rate'];
+function rebuildAll() { P.length = 0; buildDomestic(); buildOECD();
+  const ord = id => { const i = FUND_ORDER.indexOf(id); return i < 0 ? 999 : i; };
+  const f = P.filter(p => p.tab === 'fund').sort((a, b) => ord(a.id) - ord(b.id)); let k = 0;
+  P.forEach((p, i) => { if (p.tab === 'fund') P[i] = f[k++]; }); }
 /** rebuild and redraw one card in place (keeps scroll position and the open/closed state of its details) */
 function rerenderPanel(id) {
   rebuildAll();
@@ -1052,6 +1214,7 @@ function renderKPIs() {
   const fl = P.find(p => p.id === 'fund_flow'); const lastFl = fl && fl.table.rows[fl.table.rows.length - 1];
   const mi = id => manualItem(id) || {};
   document.getElementById('kpi-fund').innerHTML =
+    (D._staff ? kpi('全國公務人員人數', fmt(D._staff.tot, 0) + ' <small>人</small>', `${D._staff.ad} 年底${D._staff.avg != null ? `，平均年齡 ${fmt(D._staff.avg, 1)} 歲` : ''}；銓敘統計年報`) : '') +
     (f ? kpi('退撫基金運用結餘', fmt(f.fs, 0) + ' <small>億元</small>', `民國 ${f.ym.roc} 月底`) : '') +
     (f ? kpi('退撫基金本年累計收益率', fmt(f.f) + '<small>%</small>', `民國 ${f.ym.roc} 止`) : '') +
     (lastMem ? kpi('退撫基金參加人數', fmt(lastMem[4], 0) + ' <small>人</small>', `公 ${fmt(lastMem[1], 0)}／教 ${fmt(lastMem[2], 0)}／軍 ${fmt(lastMem[3], 0)}（${lastMem[0]}）`) : '') +
@@ -1090,9 +1253,10 @@ function renderSources() {
   if (D.fundRate) { const fr = D.fundRate, m = st[fr.status] || st.missing, fd = fr.data || {}; const a = (fd.announcements || [])[0];
     rows.push(`<tr><td class="txt">退撫基金提撥費率（公告自動讀取）</td><td class="txt"><a href="${esc(fr.listUrl)}" target="_blank" rel="noopener">退撫基金管理局最新消息</a></td><td class="txt">${a ? esc(a.title) : ''}</td><td></td><td>${esc(fd.fetchedAt || '')}</td>
       <td class="txt"><span class="badge"><span class="dot" style="background:${m[0]}"></span>${m[1]} ${m[2]}</span>${fr.error ? `<div class="meta">${esc(fr.error)}</div>` : ''}</td></tr>`); }
-  if (D.mocsRetire) { const mr = D.mocsRetire, m = st[mr.status] || st.missing, md = mr.data || {};
-    rows.push(`<tr><td class="txt">公務人員退休人數與退休年齡</td><td class="txt"><a href="${esc(mr.startUrl)}" target="_blank" rel="noopener">銓敘統計年報</a></td><td class="txt">${md.latest ? '最新：民國 ' + md.latest + ' 年版（ODS 附件自動解析）' : ''}</td><td></td><td>${esc(md.fetchedAt || '')}</td>
-      <td class="txt"><span class="badge"><span class="dot" style="background:${m[0]}"></span>${m[1]} ${m[2]}</span>${mr.error ? `<div class="meta">${esc(mr.error)}</div>` : ''}</td></tr>`); }
+  if (D.mocsYearbook) { const yb = D.mocsYearbook, m = st[yb.status] || st.missing, ys = Object.keys(yb.years || {}).map(Number).sort((a, b) => a - b);
+    const nT = ys.length ? Object.keys(yb.years[ys[ys.length - 1]]).length : 0;
+    rows.push(`<tr><td class="txt">銓敘統計年報（公務人員人數、退休、撫卹、退撫基金、個人專戶制、公保等 ${nT} 張表）</td><td class="txt"><a href="${esc(yb.pageUrl)}" target="_blank" rel="noopener">全國公務人力統計資料平台</a></td><td class="txt">${ys.length ? `民國 ${ys[0]}～${ys[ys.length - 1]} 年版（整本年報 ODS 自動解析）` : ''}</td><td></td><td>${esc(D.generatedAt || '')}</td>
+      <td class="txt"><span class="badge"><span class="dot" style="background:${m[0]}"></span>${m[1]} ${m[2]}</span>${yb.error ? `<div class="meta">${esc(yb.error)}</div>` : ''}</td></tr>`); }
   if (D.actuarial) { const ac = D.actuarial, m = st[ac.status] || st.missing, w = ac.watch || {}, rs = actReports(), ex = ac.extract || {};
     rows.push(`<tr><td class="txt">退撫基金精算報告（新報告偵測；數字由「更新精算報告」擷取）</td><td class="txt"><a href="${esc(ac.listUrl)}" target="_blank" rel="noopener">基金精算報告書</a></td><td class="txt">網站最新：第 ${w.latestNo || '—'} 次；儀表板已有：第 ${rs.map(r => r.no).join('、') || '—'} 次</td><td>${esc(ex.at || '')}</td><td>${esc(w.checkedAt || '')}</td>
       <td class="txt"><span class="badge"><span class="dot" style="background:${m[0]}"></span>${m[1]} ${m[2]}</span>${ac.error ? `<div class="meta">${esc(ac.error)}</div>` : ''}</td></tr>`); }
@@ -1402,8 +1566,8 @@ document.getElementById('cmpExport').onclick = () => { const p = cmpPanel(); if 
 function showTab(t) {
   document.querySelectorAll('#tabs button').forEach(b => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; });   // roving tabindex: only the selected tab is in the Tab order
   document.querySelectorAll('section.tab').forEach(s => { s.classList.toggle('active', s.id === 'tab-' + t); s.setAttribute('role', 'tabpanel'); s.setAttribute('aria-labelledby', 'tabbtn-' + s.id.slice(4)); });
-  if ((t === 'fund' || t === 'ins') && dirtyDomestic) { rebuildAll(); rendered.fund = rendered.ins = false; renderKPIs(); dirtyDomestic = false; }
-  if (t === 'cmp') { if (dirtyDomestic) { rebuildAll(); dirtyDomestic = false; rendered.fund = rendered.ins = false; renderKPIs(); } renderCmp(); }
+  if ((t === 'fund' || t === 'pool' || t === 'ins') && dirtyDomestic) { rebuildAll(); rendered.fund = rendered.pool = rendered.ins = false; renderKPIs(); dirtyDomestic = false; }
+  if (t === 'cmp') { if (dirtyDomestic) { rebuildAll(); dirtyDomestic = false; rendered.fund = rendered.pool = rendered.ins = false; renderKPIs(); } renderCmp(); }
   else renderTab(t);
   try { localStorage.setItem('pension-tab', t); } catch (e) {}
 }
@@ -1425,8 +1589,8 @@ document.getElementById('exportAll').onclick = () => {
   if (!D) return;
   rebuildAll();
   const cp = cmpPanel(); const extra = cp.table.columns.length > 1 ? [cp] : [];
-  const shown = ['fund', 'ins', 'oecd'].flatMap(t => orderedPanels(t).filter(p => !isHidden(p)));   // only the opened cards, in the user's order
-  if (!shown.length && !confirm('目前三個指標分頁都沒有打開任何指標，只會匯出跨指標比較、人工確認參數與資料來源。要繼續嗎？')) return;
+  const shown = ['fund', 'pool', 'ins', 'oecd'].flatMap(t => orderedPanels(t).filter(p => !isHidden(p)));   // only the opened cards, in the user's order
+  if (!shown.length && !confirm('目前各指標分頁都沒有打開任何指標，只會匯出跨指標比較、人工確認參數與資料來源。要繼續嗎？')) return;
   exportXlsx([...shown, ...extra, ...manualPanels(), sourcesPanel()], `退撫與年金指標_${stamp()}.xlsx`);
 };
 /* update button: online (GitHub Pages) -> run the GitHub Actions workflow; local file -> run the .bat */
