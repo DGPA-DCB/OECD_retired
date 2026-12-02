@@ -210,87 +210,77 @@ if ($cfg['fundRate']) {
   Write-Host ("[{0,-7}] fund_rate {1}" -f $rateStatus, $rateErr)
 }
 
-# ---------- civil-servant retirements (MOCS statistical yearbook, ODS attachments) ----------
-$mocsFile = Join-Path $rawDir 'mocs_retire.json'
-$mocsStatus = 'ok'; $mocsErr = $null
-function Get-OdsTables([byte[]]$bytes) {
+# ---------- MOCS statistical yearbook (opendata.mocs.gov.tw: one ODS per year) ----------
+# Keeps the cells of the matched tables by position (blank cells included) so the
+# dashboard can read columns reliably; one cache file per yearbook in data\raw\mocs_yb.
+$ybDir = Join-Path $rawDir 'mocs_yb'
+$ybStatus = 'ok'; $ybErr = $null; $ybLatest = 0; $ybSkipped = @()
+function Get-OdsSheets([byte[]]$bytes) {
   Add-Type -AssemblyName System.IO.Compression
   $zip = New-Object System.IO.Compression.ZipArchive((New-Object System.IO.MemoryStream(,$bytes)))
   $entry = $zip.Entries | Where-Object { $_.FullName -eq 'content.xml' } | Select-Object -First 1
+  if (-not $entry) { $zip.Dispose(); throw 'not an ODS file' }
   $rd = New-Object System.IO.StreamReader($entry.Open(), [Text.Encoding]::UTF8); $xml = $rd.ReadToEnd(); $rd.Close(); $zip.Dispose()
-  $tables = @()
-  foreach ($tb in [regex]::Matches($xml, '(?s)<table:table table:name="[^"]*".*?</table:table>')) {
+  $sheets = @()
+  foreach ($tb in [regex]::Matches($xml, '(?s)<table:table table:name="([^"]*)".*?</table:table>')) {
     $rows = New-Object System.Collections.ArrayList; $title = ''
-    foreach ($row in [regex]::Matches($tb.Value, '(?s)<table:table-row.*?</table:table-row>')) {
-      $tok = @([regex]::Matches($row.Value, '(?s)<text:p[^>]*>(.*?)</text:p>') | ForEach-Object { ([Net.WebUtility]::HtmlDecode(($_.Groups[1].Value -replace '<[^>]+>', ''))).Trim() } | Where-Object { $_ -ne '' })
-      if ($tok.Count -eq 0) { continue }
-      if ($title -eq '') { $title = $tok[0] }
-      [void]$rows.Add($tok)
-    }
-    $tables += ,@{ title = $title; rows = $rows }
-  }
-  return ,$tables
-}
-$fwDash = [string][char]0xFF0D                        # older yearbooks: full-width dash, blank as thousands separator
-$numCell = '^\d[\d,\s]*$|^[-' + $fwDash + ']$'
-function To-Num($s) { $s = (([string]$s).Replace($fwDash, '-') -replace '[,\s]', ''); if ($s -eq '-' -or $s -eq '') { return 0 }; return [int]$s }
-if ($cfg['mocsRetire']) {
-  try {
-    $mr = $cfg['mocsRetire']; $site = 'https://www.mocs.gov.tw'
-    $yearsMap = @{}; $agesMap = @{}
-    if (Test-Path $mocsFile) { $oldM = Read-Json $mocsFile
-      foreach ($y in $oldM['years']) { $yearsMap[[int]$y['ad']] = $y }
-      foreach ($a in $oldM['ages']) { $agesMap[[int]$a['roc']] = $a } }
-    $anchor = '(?s)<a[^>]+href=[''"]([^''"]+)[''"][^>]*>(.*?)</a>'
-    $startHtml = Decode-Bytes (Get-Bytes ([string]$mr['startUrl']))
-    $yearUrl = @{}
-    foreach ($m in [regex]::Matches($startHtml, $anchor)) {
-      $txt = ($m.Groups[2].Value -replace '<[^>]+>', '' -replace '\s+', ' ').Trim()
-      $ym = [regex]::Match($txt, [string]$mr['yearLinkPattern'])
-      if ($ym.Success -and [int]$ym.Groups[1].Value -ge [int]$mr['minYear']) { $yearUrl[[int]$ym.Groups[1].Value] = $site + ([string]$m.Groups[1].Value) }
-    }
-    if ($yearUrl.Count -eq 0) { throw 'no yearbook links found' }
-    $latest = ($yearUrl.Keys | Measure-Object -Maximum).Maximum
-    foreach ($roc in ($yearUrl.Keys | Sort-Object -Descending)) {
-      if ($roc -ne $latest -and $agesMap.ContainsKey($roc)) { continue }     # older yearbooks do not change
-      try {
-        $idx = Decode-Bytes (Get-Bytes $yearUrl[$roc])
-        $sec = $null
-        foreach ($m in [regex]::Matches($idx, $anchor)) { if ((($m.Groups[2].Value -replace '<[^>]+>', '')) -match [string]$mr['sectionPattern'] -and $m.Groups[1].Value -match 'detail\.aspx') { $sec = $m.Groups[1].Value; break } }
-        if (-not $sec) { throw 'section page not found' }
-        $secUrl = $site + '/pages/' + ($sec -replace '^.*?(detail\.aspx.*)$', '$1')
-        $page = Decode-Bytes (Get-Bytes $secUrl)
-        $file = $null
-        foreach ($m in [regex]::Matches($page, "<a download href='\.\./([^']+)'[^>]*title='([^']+)'")) { if ($m.Groups[2].Value -match [string]$mr['filePattern']) { $file = $m.Groups[1].Value; break } }
-        if (-not $file) { throw 'ODS attachment not found' }
-        $fileUrl = $site + '/' + ((($file -split '/') | ForEach-Object { [uri]::EscapeDataString($_) }) -join '/')
-        $tables = Get-OdsTables (Get-Bytes $fileUrl)
-        foreach ($t in $tables) {
-          if ($t.title -match [string]$mr['yearTable']) {
-            foreach ($r in $t.rows) { if ($r.Count -ge 9 -and $r[1] -match '^\d{4}$') {
-              if ($roc -ne $latest -and $yearsMap.ContainsKey([int]$r[1])) { continue }   # newer yearbook wins
-              $yearsMap[[int]$r[1]] = @{ ad = [int]$r[1]; total = [int](To-Num $r[2]); lump = [int](To-Num $r[5]); monthly = [int](To-Num $r[8]) } } }
-          } elseif ($t.title -match [string]$mr['ageTable']) {
-            $dist = [System.Collections.ArrayList]::new(); $n = 0; $sum = 0
-            foreach ($r in $t.rows) { $am = [regex]::Match($r[0], '^(\d{2})\D*$'); if (-not $am.Success) { continue }
-              $vals = @($r | Select-Object -Skip 1 | Where-Object { $_ -match $numCell }); if ($vals.Count -eq 0) { continue }
-              [int]$c = To-Num $vals[0]; [int]$age = $am.Groups[1].Value; [void]$dist.Add([int[]]@($age, $c)); $n += $c; $sum += $age * $c }
-            if ($n -gt 0) { $agesMap[[int]$roc] = @{ roc = [int]$roc; ad = [int]$roc + 1911; n = [int]$n; avg = [double][Math]::Round($sum / $n, 2); dist = $dist; url = [string]$secUrl } }
-          }
+    foreach ($row in [regex]::Matches($tb.Value, '(?s)<table:table-row\b[^>]*>(.*?)</table:table-row>')) {
+      $cells = New-Object System.Collections.ArrayList
+      foreach ($c in [regex]::Matches($row.Groups[1].Value, '(?s)<table:(?:covered-)?table-cell\b([^>]*?)(?:/>|>(.*?)</table:(?:covered-)?table-cell>)')) {
+        $rep = 1; $rm = [regex]::Match($c.Groups[1].Value, 'number-columns-repeated="(\d+)"'); if ($rm.Success) { $rep = [Math]::Min([int]$rm.Groups[1].Value, 60) }
+        $txt = ''
+        if ($c.Groups[2].Success) {
+          $txt = (@([regex]::Matches($c.Groups[2].Value, '(?s)<text:p[^>]*>(.*?)</text:p>') | ForEach-Object {
+            [Net.WebUtility]::HtmlDecode(($_.Groups[1].Value -replace '<text:s[^>]*/>', ' ' -replace '<[^>]+>', '')) }) -join ' ').Trim()
         }
-        Start-Sleep -Milliseconds 500
-      } catch { if ($roc -eq $latest -and -not $agesMap.ContainsKey($roc)) { throw "yearbook ${roc}: $($_.Exception.Message)" } }
+        for ($i = 0; $i -lt $rep; $i++) { [void]$cells.Add($txt) }
+      }
+      while ($cells.Count -gt 0 -and $cells[$cells.Count - 1] -eq '') { $cells.RemoveAt($cells.Count - 1) }
+      if ($cells.Count -eq 0) { continue }
+      if ($title -eq '') { $title = [string]($cells | Where-Object { $_ -ne '' } | Select-Object -First 1) }
+      [void]$rows.Add([string[]]$cells.ToArray())
     }
-    if ($agesMap.Count -eq 0 -or $yearsMap.Count -eq 0) { throw 'no retirement tables parsed' }
-    $yl = [System.Collections.ArrayList]::new(); foreach ($k in ($yearsMap.Keys | Sort-Object)) { [void]$yl.Add($yearsMap[$k]) }
-    $al = [System.Collections.ArrayList]::new(); foreach ($k in ($agesMap.Keys | Sort-Object)) { [void]$al.Add($agesMap[$k]) }
-    [IO.File]::WriteAllText($mocsFile, $ser.Serialize(@{ fetchedAt = $now; latest = [int]$latest; years = $yl; ages = $al }), $utf8)
-  } catch {
-    $mocsErr = $_.Exception.Message
-    $mocsStatus = if (Test-Path $mocsFile) { 'cached' } else { 'missing' }
+    $sheets += ,@{ name = [string]$tb.Groups[1].Value; title = $title; rows = $rows }
   }
-  [void]$results.Add([pscustomobject]@{ key = 'mocs_retire'; id = 'yearbook'; part = 0; status = $mocsStatus; error = $mocsErr })
-  Write-Host ("[{0,-7}] mocs_retire {1}" -f $mocsStatus, $mocsErr)
+  return ,$sheets
+}
+function Save-Yearbook($roc, [byte[]]$bytes, $pats) {
+  $sheets = Get-OdsSheets $bytes; $tabs = @{}
+  foreach ($k in $pats.Keys) {
+    foreach ($s in $sheets) { if (([string]$s['title'] -replace '\s', '') -match [string]$pats[$k]) { $tabs[$k] = @{ sheet = [string]$s['name']; title = [string]$s['title']; rows = [Collections.ArrayList]$s['rows'] }; break } }
+  }
+  if ($tabs.Count -eq 0) { throw "yearbook ${roc}: no table title matched" }
+  [IO.File]::WriteAllText((Join-Path $ybDir "$roc.json"), $ser.Serialize(@{ roc = [int]$roc; fetchedAt = $now; tables = $tabs }), $utf8)
+}
+function Test-NotFound($err) {
+  $r = $err.Exception.Response
+  return ($r -and [int]$r.StatusCode -eq 404)
+}
+if ($cfg['mocsYearbook']) {
+  try {
+    $yb = $cfg['mocsYearbook']; $pats = $yb['tables']
+    New-Item -ItemType Directory -Force $ybDir | Out-Null
+    $nowRoc = [TimeZoneInfo]::ConvertTimeFromUtc([DateTime]::UtcNow, $twTz).Year - 1911
+    # newest yearbook: probe from this year downwards; it is re-downloaded every run
+    for ($roc = $nowRoc; $roc -ge $nowRoc - 3; $roc--) {
+      try { $bytes = Get-Bytes (([string]$yb['url']).Replace('{roc}', "$roc")) }
+      catch { if (Test-NotFound $_) { continue } else { throw "yearbook ${roc}: $($_.Exception.Message)" } }
+      Save-Yearbook $roc $bytes $pats; $ybLatest = $roc; break
+    }
+    if ($ybLatest -eq 0) { throw 'no yearbook found for the last 4 years' }
+    # older yearbooks never change: download only the ones missing from the cache
+    for ($roc = $ybLatest - 1; $roc -ge [int]$yb['minYear']; $roc--) {
+      if (Test-Path (Join-Path $ybDir "$roc.json")) { continue }
+      try { Save-Yearbook $roc (Get-Bytes (([string]$yb['url']).Replace('{roc}', "$roc"))) $pats; Start-Sleep -Milliseconds 300 }
+      catch { $ybSkipped += "$roc" }
+    }
+    if ($ybSkipped.Count -gt 0) { $ybErr = 'skipped (will retry next run): ' + ($ybSkipped -join ', ') }
+  } catch {
+    $ybErr = $_.Exception.Message
+    $ybStatus = if (@(Get-ChildItem $ybDir -Filter '*.json' -ErrorAction SilentlyContinue).Count -gt 0) { 'cached' } else { 'missing' }
+  }
+  [void]$results.Add([pscustomobject]@{ key = 'mocs_yearbook'; id = 'yearbook'; part = 0; status = $ybStatus; error = $ybErr })
+  Write-Host ("[{0,-7}] mocs_yearbook latest={1} {2}" -f $ybStatus, $ybLatest, $ybErr)
 }
 
 # ---------- actuarial valuation reports: detect a new report on the fund bureau's list page ----------
@@ -340,10 +330,13 @@ if ($cfg['fundRate']) {
   if (Test-Path $rateFile) { $fr['data'] = Read-Json $rateFile }
   $out['fundRate'] = $fr
 }
-if ($cfg['mocsRetire']) {
-  $mo = @{ status = $mocsStatus; error = $mocsErr; startUrl = [string]$cfg['mocsRetire']['startUrl']; data = $null }
-  if (Test-Path $mocsFile) { $mo['data'] = Read-Json $mocsFile }
-  $out['mocsRetire'] = $mo
+if ($cfg['mocsYearbook']) {
+  $yo = @{ status = $ybStatus; error = $ybErr; pageUrl = [string]$cfg['mocsYearbook']['pageUrl']; url = [string]$cfg['mocsYearbook']['url']; latest = [int]$ybLatest; years = @{} }
+  foreach ($f in @(Get-ChildItem $ybDir -Filter '*.json' -ErrorAction SilentlyContinue)) {
+    $yj = Read-Json $f.FullName; $yo.years[[string]$f.BaseName] = $yj['tables']
+    if ($ybLatest -eq 0 -and [int]$f.BaseName -gt $yo.latest) { $yo.latest = [int]$f.BaseName }
+  }
+  $out['mocsYearbook'] = $yo
 }
 $all = @()
 foreach ($s in $cfg['datagov']) { foreach ($id in $s['ids']) { foreach ($p in $s['parts']) { $all += ,@($s['key'], $s['label'], "$id", $p, 'datagov') } } }
